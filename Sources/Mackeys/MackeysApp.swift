@@ -21,7 +21,8 @@ struct MackeysApp: App {
     private static func makeAppState() -> MackeysAppState {
         MackeysAppState(
             configStore: try? ConfigFileStore(),
-            hotkeyRegistry: HotkeyRegistry(backend: CarbonHotkeyBackend())
+            hotkeyRegistry: HotkeyRegistry(backend: CarbonHotkeyBackend()),
+            actionRunner: ActionRunner(appOpener: OpenAppActionRunner())
         )
     }
 }

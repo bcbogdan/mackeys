@@ -28,6 +28,14 @@ struct MackeysMenuView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
 
+            if let actionErrorMessage = appState.actionErrorMessage {
+                Text(actionErrorMessage)
+                    .font(.footnote)
+                    .foregroundStyle(.red)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
             if !appState.hotkeyRegistrationFailures.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
                     ForEach(appState.hotkeyRegistrationFailures) { failure in

@@ -11,6 +11,7 @@ final class MackeysAppStateTests: XCTestCase {
         XCTAssertNil(state.statusMessage)
         XCTAssertNil(state.configErrorMessage)
         XCTAssertNil(state.activeBundleID)
+        XCTAssertNil(state.actionErrorMessage)
     }
 
     func testBeginAddingShortcutShowsPlaceholderStatus() {
@@ -114,18 +115,46 @@ final class MackeysAppStateTests: XCTestCase {
         XCTAssertEqual(registry.registeredKeyChords, [try KeyChord("option+l")])
     }
 
-    func testHotkeyPressResolvesActiveRule() throws {
+    func testHotkeyPressRunsOpenAppAction() throws {
         let configURL = try makeTemporaryConfigURL()
         let store = ConfigFileStore(configURL: configURL)
         try store.save(.sample)
         let backend = AppStateFakeHotkeyBackend()
         let registry = HotkeyRegistry(backend: backend)
-        let state = MackeysAppState(configStore: store, hotkeyRegistry: registry)
+        let appOpener = FakeAppOpener()
+        let state = MackeysAppState(
+            configStore: store,
+            hotkeyRegistry: registry,
+            actionRunner: ActionRunner(appOpener: appOpener)
+        )
         state.activeApplicationDidChange(to: "com.apple.finder")
 
         backend.press(try KeyChord("option+l"))
 
-        XCTAssertEqual(state.statusMessage, "Shortcut \"open-linear\" pressed. Actions arrive in Phase 7.")
+        XCTAssertEqual(appOpener.openedBundleIDs, ["com.linear"])
+        XCTAssertEqual(state.statusMessage, "Shortcut \"open-linear\" executed.")
+        XCTAssertNil(state.actionErrorMessage)
+    }
+
+    func testHotkeyPressSurfacesOpenAppFailure() throws {
+        let configURL = try makeTemporaryConfigURL()
+        let store = ConfigFileStore(configURL: configURL)
+        try store.save(.sample)
+        let backend = AppStateFakeHotkeyBackend()
+        let registry = HotkeyRegistry(backend: backend)
+        let appOpener = FakeAppOpener()
+        appOpener.failure = ActionRunnerError.appNotFound("com.linear")
+        let state = MackeysAppState(
+            configStore: store,
+            hotkeyRegistry: registry,
+            actionRunner: ActionRunner(appOpener: appOpener)
+        )
+        state.activeApplicationDidChange(to: "com.apple.finder")
+
+        backend.press(try KeyChord("option+l"))
+
+        XCTAssertEqual(state.statusMessage, "Shortcut \"open-linear\" failed.")
+        XCTAssertEqual(state.actionErrorMessage, "App with bundle ID \"com.linear\" was not found.")
     }
 }
 
@@ -139,6 +168,20 @@ private final class AppStateFakeHotkeyBackend: HotkeyBackend {
 
     func press(_ keyChord: KeyChord) {
         onHotkeyPressed?(keyChord)
+    }
+}
+
+@MainActor
+private final class FakeAppOpener: AppOpening {
+    var openedBundleIDs: [String] = []
+    var failure: Error?
+
+    func openApplication(bundleID: String) throws {
+        if let failure {
+            throw failure
+        }
+
+        openedBundleIDs.append(bundleID)
     }
 }
 

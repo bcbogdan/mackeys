@@ -9,27 +9,40 @@ public final class MackeysAppState: ObservableObject {
     @Published public private(set) var configPath: String?
     @Published public private(set) var activeBundleID: String?
     @Published public private(set) var hotkeyRegistrationFailures: [HotkeyRegistrationFailure]
+    @Published public private(set) var actionErrorMessage: String?
 
     private let configStore: ConfigFileStore?
     private let hotkeyRegistry: HotkeyRegistry?
+    private let actionRunner: ActionRunner?
     private var lastValidConfig: MackeysConfig
     private var cancellables: Set<AnyCancellable> = []
 
     public convenience init(shortcuts: [ShortcutSummary] = []) {
-        self.init(configStore: nil, hotkeyRegistry: nil, initialShortcuts: shortcuts)
+        self.init(configStore: nil, hotkeyRegistry: nil, actionRunner: nil, initialShortcuts: shortcuts)
     }
 
-    public convenience init(configStore: ConfigFileStore?, hotkeyRegistry: HotkeyRegistry? = nil) {
-        self.init(configStore: configStore, hotkeyRegistry: hotkeyRegistry, initialShortcuts: [])
+    public convenience init(
+        configStore: ConfigFileStore?,
+        hotkeyRegistry: HotkeyRegistry? = nil,
+        actionRunner: ActionRunner? = nil
+    ) {
+        self.init(configStore: configStore, hotkeyRegistry: hotkeyRegistry, actionRunner: actionRunner, initialShortcuts: [])
         reloadConfig()
     }
 
-    private init(configStore: ConfigFileStore?, hotkeyRegistry: HotkeyRegistry?, initialShortcuts: [ShortcutSummary]) {
+    private init(
+        configStore: ConfigFileStore?,
+        hotkeyRegistry: HotkeyRegistry?,
+        actionRunner: ActionRunner?,
+        initialShortcuts: [ShortcutSummary]
+    ) {
         self.configStore = configStore
         self.hotkeyRegistry = hotkeyRegistry
+        self.actionRunner = actionRunner
         self.configPath = configStore?.configURL.path
         self.activeBundleID = nil
         self.hotkeyRegistrationFailures = []
+        self.actionErrorMessage = nil
         self.lastValidConfig = .defaultConfig
         self.shortcuts = initialShortcuts
 
@@ -110,7 +123,14 @@ public final class MackeysAppState: ObservableObject {
             return
         }
 
-        statusMessage = "Shortcut \"\(rule.id)\" pressed. Actions arrive in Phase 7."
+        do {
+            try actionRunner?.run(rule.action)
+            actionErrorMessage = nil
+            statusMessage = "Shortcut \"\(rule.id)\" executed."
+        } catch {
+            actionErrorMessage = error.localizedDescription
+            statusMessage = "Shortcut \"\(rule.id)\" failed."
+        }
     }
 }
 
