@@ -156,6 +156,62 @@ final class MackeysAppStateTests: XCTestCase {
         XCTAssertEqual(state.statusMessage, "Shortcut \"open-linear\" failed.")
         XCTAssertEqual(state.actionErrorMessage, "App with bundle ID \"com.linear\" was not found.")
     }
+
+    func testWatcherReloadsValidExternalConfigChange() throws {
+        let configURL = try makeTemporaryConfigURL()
+        let store = ConfigFileStore(configURL: configURL)
+        try store.save(.defaultConfig)
+        let watcher = ConfigFileWatcher(configURL: configURL, debounceInterval: 0.01)
+        let state = MackeysAppState(configStore: store, configFileWatcher: watcher)
+
+        try store.save(.sample)
+        let expectation = expectation(description: "config reload")
+        watcher.notifyChangedForTesting()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+            expectation.fulfill()
+        }
+        wait(for: [expectation], timeout: 1.0)
+
+        XCTAssertEqual(state.shortcuts.map(\.id), ["open-linear"])
+        XCTAssertNil(state.configErrorMessage)
+    }
+
+    func testWatcherInvalidReloadKeepsLastValidConfig() throws {
+        let configURL = try makeTemporaryConfigURL()
+        let store = ConfigFileStore(configURL: configURL)
+        try store.save(.sample)
+        let watcher = ConfigFileWatcher(configURL: configURL, debounceInterval: 0.01)
+        let state = MackeysAppState(configStore: store, configFileWatcher: watcher)
+        try "not json".write(to: configURL, atomically: true, encoding: .utf8)
+
+        let expectation = expectation(description: "invalid config reload")
+        watcher.notifyChangedForTesting()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+            expectation.fulfill()
+        }
+        wait(for: [expectation], timeout: 1.0)
+
+        XCTAssertEqual(state.shortcuts.map(\.id), ["open-linear"])
+        XCTAssertNotNil(state.configErrorMessage)
+    }
+
+    func testAppGeneratedSaveDoesNotCreateReloadSaveLoop() throws {
+        let configURL = try makeTemporaryConfigURL()
+        let store = ConfigFileStore(configURL: configURL)
+        let watcher = ConfigFileWatcher(configURL: configURL, debounceInterval: 0.01)
+        let state = MackeysAppState(configStore: store, configFileWatcher: watcher)
+
+        try state.saveConfig(.sample)
+        let expectation = expectation(description: "save settles")
+        watcher.notifyChangedForTesting()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+            expectation.fulfill()
+        }
+        wait(for: [expectation], timeout: 1.0)
+
+        XCTAssertEqual(state.shortcuts.map(\.id), ["open-linear"])
+        XCTAssertEqual(state.statusMessage, "Config loaded.")
+    }
 }
 
 @MainActor

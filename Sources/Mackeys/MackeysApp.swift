@@ -19,10 +19,12 @@ struct MackeysApp: App {
     }
 
     private static func makeAppState() -> MackeysAppState {
-        MackeysAppState(
-            configStore: try? ConfigFileStore(),
+        let configStore = try? ConfigFileStore()
+        return MackeysAppState(
+            configStore: configStore,
             hotkeyRegistry: HotkeyRegistry(backend: CarbonHotkeyBackend()),
-            actionRunner: ActionRunner(appOpener: OpenAppActionRunner())
+            actionRunner: ActionRunner(appOpener: OpenAppActionRunner()),
+            configFileWatcher: configStore.map { ConfigFileWatcher(configURL: $0.configURL) }
         )
     }
 }

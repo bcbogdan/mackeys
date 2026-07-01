@@ -14,31 +14,48 @@ public final class MackeysAppState: ObservableObject {
     private let configStore: ConfigFileStore?
     private let hotkeyRegistry: HotkeyRegistry?
     private let actionRunner: ActionRunner?
+    private let configFileWatcher: ConfigFileWatcher?
     private var lastValidConfig: MackeysConfig
     private var cancellables: Set<AnyCancellable> = []
 
     public convenience init(shortcuts: [ShortcutSummary] = []) {
-        self.init(configStore: nil, hotkeyRegistry: nil, actionRunner: nil, initialShortcuts: shortcuts)
+        self.init(
+            configStore: nil,
+            hotkeyRegistry: nil,
+            actionRunner: nil,
+            configFileWatcher: nil,
+            initialShortcuts: shortcuts
+        )
     }
 
     public convenience init(
         configStore: ConfigFileStore?,
         hotkeyRegistry: HotkeyRegistry? = nil,
-        actionRunner: ActionRunner? = nil
+        actionRunner: ActionRunner? = nil,
+        configFileWatcher: ConfigFileWatcher? = nil
     ) {
-        self.init(configStore: configStore, hotkeyRegistry: hotkeyRegistry, actionRunner: actionRunner, initialShortcuts: [])
+        self.init(
+            configStore: configStore,
+            hotkeyRegistry: hotkeyRegistry,
+            actionRunner: actionRunner,
+            configFileWatcher: configFileWatcher,
+            initialShortcuts: []
+        )
         reloadConfig()
+        startWatchingConfig()
     }
 
     private init(
         configStore: ConfigFileStore?,
         hotkeyRegistry: HotkeyRegistry?,
         actionRunner: ActionRunner?,
+        configFileWatcher: ConfigFileWatcher?,
         initialShortcuts: [ShortcutSummary]
     ) {
         self.configStore = configStore
         self.hotkeyRegistry = hotkeyRegistry
         self.actionRunner = actionRunner
+        self.configFileWatcher = configFileWatcher
         self.configPath = configStore?.configURL.path
         self.activeBundleID = nil
         self.hotkeyRegistrationFailures = []
@@ -130,6 +147,12 @@ public final class MackeysAppState: ObservableObject {
         } catch {
             actionErrorMessage = error.localizedDescription
             statusMessage = "Shortcut \"\(rule.id)\" failed."
+        }
+    }
+
+    private func startWatchingConfig() {
+        configFileWatcher?.start { [weak self] in
+            self?.reloadConfig()
         }
     }
 }
