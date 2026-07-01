@@ -28,6 +28,18 @@ struct MackeysMenuView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
 
+            if !appState.hotkeyRegistrationFailures.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(appState.hotkeyRegistrationFailures) { failure in
+                        Text("Hotkey warning: \(failure.message)")
+                            .font(.footnote)
+                            .foregroundStyle(.orange)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+
             activeApplication
 
             footer

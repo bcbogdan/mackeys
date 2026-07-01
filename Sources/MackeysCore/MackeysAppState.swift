@@ -8,25 +8,40 @@ public final class MackeysAppState: ObservableObject {
     @Published public private(set) var configErrorMessage: String?
     @Published public private(set) var configPath: String?
     @Published public private(set) var activeBundleID: String?
+    @Published public private(set) var hotkeyRegistrationFailures: [HotkeyRegistrationFailure]
 
     private let configStore: ConfigFileStore?
+    private let hotkeyRegistry: HotkeyRegistry?
     private var lastValidConfig: MackeysConfig
+    private var cancellables: Set<AnyCancellable> = []
 
     public convenience init(shortcuts: [ShortcutSummary] = []) {
-        self.init(configStore: nil, initialShortcuts: shortcuts)
+        self.init(configStore: nil, hotkeyRegistry: nil, initialShortcuts: shortcuts)
     }
 
-    public convenience init(configStore: ConfigFileStore?) {
-        self.init(configStore: configStore, initialShortcuts: [])
+    public convenience init(configStore: ConfigFileStore?, hotkeyRegistry: HotkeyRegistry? = nil) {
+        self.init(configStore: configStore, hotkeyRegistry: hotkeyRegistry, initialShortcuts: [])
         reloadConfig()
     }
 
-    private init(configStore: ConfigFileStore?, initialShortcuts: [ShortcutSummary]) {
+    private init(configStore: ConfigFileStore?, hotkeyRegistry: HotkeyRegistry?, initialShortcuts: [ShortcutSummary]) {
         self.configStore = configStore
+        self.hotkeyRegistry = hotkeyRegistry
         self.configPath = configStore?.configURL.path
         self.activeBundleID = nil
+        self.hotkeyRegistrationFailures = []
         self.lastValidConfig = .defaultConfig
         self.shortcuts = initialShortcuts
+
+        hotkeyRegistry?.onHotkeyPressed = { [weak self] keyChord in
+            self?.hotkeyWasPressed(keyChord)
+        }
+
+        hotkeyRegistry?.$registrationFailures
+            .sink { [weak self] failures in
+                self?.hotkeyRegistrationFailures = failures
+            }
+            .store(in: &cancellables)
     }
 
     public var hasShortcuts: Bool {
@@ -70,11 +85,32 @@ public final class MackeysAppState: ObservableObject {
 
     public func activeApplicationDidChange(to bundleID: String?) {
         activeBundleID = bundleID
+        refreshHotkeyRegistrations()
     }
 
     private func apply(_ config: MackeysConfig) {
         lastValidConfig = config
         shortcuts = config.shortcuts.map(ShortcutSummary.init(rule:))
+        refreshHotkeyRegistrations()
+    }
+
+    private func refreshHotkeyRegistrations() {
+        guard let hotkeyRegistry else {
+            return
+        }
+
+        let resolver = ShortcutResolver(config: lastValidConfig)
+        hotkeyRegistry.refreshRegistrations(nextKeyChords: resolver.activeKeyChords(for: activeBundleID))
+    }
+
+    private func hotkeyWasPressed(_ keyChord: KeyChord) {
+        let resolver = ShortcutResolver(config: lastValidConfig)
+        guard let rule = resolver.rule(toExecuteFor: keyChord, activeBundleID: activeBundleID) else {
+            statusMessage = "No active rule for \(keyChord.rawValue)."
+            return
+        }
+
+        statusMessage = "Shortcut \"\(rule.id)\" pressed. Actions arrive in Phase 7."
     }
 }
 

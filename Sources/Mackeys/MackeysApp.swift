@@ -4,7 +4,7 @@ import SwiftUI
 @main
 struct MackeysApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
-    @StateObject private var appState = MackeysAppState(configStore: try? ConfigFileStore())
+    @StateObject private var appState = MackeysApp.makeAppState()
     @StateObject private var activeApplicationMonitor = ActiveApplicationMonitor()
 
     var body: some Scene {
@@ -16,5 +16,12 @@ struct MackeysApp: App {
                 }
         }
         .menuBarExtraStyle(.window)
+    }
+
+    private static func makeAppState() -> MackeysAppState {
+        MackeysAppState(
+            configStore: try? ConfigFileStore(),
+            hotkeyRegistry: HotkeyRegistry(backend: CarbonHotkeyBackend())
+        )
     }
 }
