@@ -13,6 +13,14 @@ struct MackeysMenuView: View {
             ShortcutListView(shortcuts: appState.shortcuts)
                 .frame(maxWidth: .infinity, minHeight: 180)
 
+            if let configErrorMessage = appState.configErrorMessage {
+                Text(configErrorMessage)
+                    .font(.footnote)
+                    .foregroundStyle(.red)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
             if let statusMessage = appState.statusMessage {
                 Text(statusMessage)
                     .font(.footnote)
@@ -51,13 +59,16 @@ struct MackeysMenuView: View {
 
     private var footer: some View {
         HStack {
-            Button("Reload") {}
-                .disabled(true)
-                .help("Config reload arrives in Phase 2")
+            Button("Reload") {
+                appState.reloadConfig()
+            }
+            .help("Reload config")
 
-            Button("Reveal Config") {}
-                .disabled(true)
-                .help("Config file support arrives in Phase 2")
+            Button("Reveal Config") {
+                revealConfig()
+            }
+            .disabled(appState.configPath == nil)
+            .help("Reveal config in Finder")
 
             Spacer()
 
@@ -66,5 +77,13 @@ struct MackeysMenuView: View {
             }
         }
         .font(.caption)
+    }
+
+    private func revealConfig() {
+        guard let configPath = appState.configPath else {
+            return
+        }
+
+        NSWorkspace.shared.activateFileViewerSelecting([URL(filePath: configPath)])
     }
 }

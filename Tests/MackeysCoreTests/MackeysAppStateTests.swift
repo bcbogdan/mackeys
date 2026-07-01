@@ -9,6 +9,7 @@ final class MackeysAppStateTests: XCTestCase {
         XCTAssertFalse(state.hasShortcuts)
         XCTAssertEqual(state.shortcuts, [])
         XCTAssertNil(state.statusMessage)
+        XCTAssertNil(state.configErrorMessage)
     }
 
     func testBeginAddingShortcutShowsPlaceholderStatus() {
@@ -27,4 +28,53 @@ final class MackeysAppStateTests: XCTestCase {
 
         XCTAssertNil(state.statusMessage)
     }
+
+    func testReloadValidConfigUpdatesShortcutSummaries() throws {
+        let configURL = try makeTemporaryConfigURL()
+        let store = ConfigFileStore(configURL: configURL)
+        try store.save(.sample)
+
+        let state = MackeysAppState(configStore: store)
+
+        XCTAssertEqual(state.shortcuts.count, 1)
+        XCTAssertEqual(state.shortcuts.first?.id, "open-linear")
+        XCTAssertEqual(state.shortcuts.first?.keys, "option+l")
+        XCTAssertNil(state.configErrorMessage)
+    }
+
+    func testReloadInvalidConfigKeepsLastValidShortcuts() throws {
+        let configURL = try makeTemporaryConfigURL()
+        let store = ConfigFileStore(configURL: configURL)
+        try store.save(.sample)
+        let state = MackeysAppState(configStore: store)
+        try "not json".write(to: configURL, atomically: true, encoding: .utf8)
+
+        state.reloadConfig()
+
+        XCTAssertEqual(state.shortcuts.count, 1)
+        XCTAssertEqual(state.shortcuts.first?.id, "open-linear")
+        XCTAssertNotNil(state.configErrorMessage)
+    }
+}
+
+private func makeTemporaryConfigURL() throws -> URL {
+    let directory = FileManager.default.temporaryDirectory
+        .appendingPathComponent(UUID().uuidString, isDirectory: true)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    return directory.appendingPathComponent("config.json")
+}
+
+private extension MackeysConfig {
+    static let sample = MackeysConfig(
+        version: 1,
+        shortcuts: [
+            ShortcutRule(
+                id: "open-linear",
+                enabled: true,
+                keys: KeyChord("option+l"),
+                scope: .global(exceptApps: ["com.apple.Terminal"]),
+                action: .openApp(bundleId: "com.linear")
+            )
+        ]
+    )
 }
