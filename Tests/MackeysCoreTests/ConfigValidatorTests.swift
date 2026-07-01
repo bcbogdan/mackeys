@@ -20,7 +20,7 @@ final class ConfigValidatorTests: XCTestCase {
         let shortcut = ShortcutRule(
             id: "duplicate",
             enabled: true,
-            keys: KeyChord("option+l"),
+            keys: KeyChord(key: .character("l"), modifiers: [.option]),
             scope: .global(exceptApps: []),
             action: .openApp(bundleId: "com.linear")
         )
@@ -31,22 +31,22 @@ final class ConfigValidatorTests: XCTestCase {
         }
     }
 
-    func testEmptyKeybindingFailsValidation() {
+    func testEmptyAppScopeFailsValidation() {
         let config = MackeysConfig(
             version: 1,
             shortcuts: [
                 ShortcutRule(
-                    id: "bad-keys",
+                    id: "empty-app-scope",
                     enabled: true,
-                    keys: KeyChord("  "),
-                    scope: .global(exceptApps: []),
+                    keys: KeyChord(key: .character("l"), modifiers: [.option]),
+                    scope: .app(apps: []),
                     action: .openApp(bundleId: "com.linear")
                 )
             ]
         )
 
         XCTAssertThrowsError(try validator.validate(config)) { error in
-            XCTAssertEqual(error as? ConfigError, .invalidKeybinding("bad-keys"))
+            XCTAssertEqual(error as? ConfigError, .emptyAppScope("empty-app-scope"))
         }
     }
 }
@@ -58,7 +58,7 @@ private extension MackeysConfig {
             ShortcutRule(
                 id: "open-linear",
                 enabled: true,
-                keys: KeyChord("option+l"),
+                keys: KeyChord(key: .character("l"), modifiers: [.option]),
                 scope: .global(exceptApps: ["com.apple.Terminal"]),
                 action: .openApp(bundleId: "com.linear")
             )

@@ -71,7 +71,7 @@ private extension MackeysConfig {
             ShortcutRule(
                 id: "open-linear",
                 enabled: true,
-                keys: KeyChord("option+l"),
+                keys: KeyChord(key: .character("l"), modifiers: [.option]),
                 scope: .global(exceptApps: ["com.apple.Terminal"]),
                 action: .openApp(bundleId: "com.linear")
             )

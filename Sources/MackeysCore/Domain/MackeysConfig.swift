@@ -12,7 +12,7 @@ public struct MackeysConfig: Codable, Equatable, Sendable {
     public static let defaultConfig = MackeysConfig(version: 1, shortcuts: [])
 }
 
-public struct ShortcutRule: Codable, Equatable, Identifiable, Sendable {
+public struct ShortcutRule: Equatable, Identifiable, Sendable {
     public var id: String
     public var enabled: Bool
     public var keys: KeyChord
@@ -34,21 +34,38 @@ public struct ShortcutRule: Codable, Equatable, Identifiable, Sendable {
     }
 }
 
-public struct KeyChord: Codable, Hashable, Sendable {
-    public var rawValue: String
-
-    public init(_ rawValue: String) {
-        self.rawValue = rawValue
+extension ShortcutRule: Codable {
+    private enum CodingKeys: String, CodingKey {
+        case id
+        case enabled
+        case keys
+        case scope
+        case action
     }
 
     public init(from decoder: Decoder) throws {
-        let container = try decoder.singleValueContainer()
-        rawValue = try container.decode(String.self)
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(String.self, forKey: .id)
+        enabled = try container.decode(Bool.self, forKey: .enabled)
+        let keyString = try container.decode(String.self, forKey: .keys)
+
+        do {
+            keys = try KeyChord(keyString)
+        } catch {
+            throw ConfigError.invalidKeybinding(id)
+        }
+
+        scope = try container.decode(ShortcutScope.self, forKey: .scope)
+        action = try container.decode(ShortcutAction.self, forKey: .action)
     }
 
     public func encode(to encoder: Encoder) throws {
-        var container = encoder.singleValueContainer()
-        try container.encode(rawValue)
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(id, forKey: .id)
+        try container.encode(enabled, forKey: .enabled)
+        try container.encode(keys.rawValue, forKey: .keys)
+        try container.encode(scope, forKey: .scope)
+        try container.encode(action, forKey: .action)
     }
 }
 

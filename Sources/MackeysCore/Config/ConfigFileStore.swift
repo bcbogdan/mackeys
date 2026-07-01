@@ -42,6 +42,8 @@ public struct ConfigFileStore {
 
         do {
             config = try decoder.decode(MackeysConfig.self, from: data)
+        } catch let configError as ConfigError {
+            throw configError
         } catch {
             throw ConfigError.invalidJSON(error.localizedDescription)
         }

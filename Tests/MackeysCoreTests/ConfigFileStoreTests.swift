@@ -37,6 +37,16 @@ final class ConfigFileStoreTests: XCTestCase {
         }
     }
 
+    func testLoadInvalidKeybindingThrowsConfigError() throws {
+        let configURL = try makeTemporaryDirectory().appendingPathComponent("config.json")
+        try Self.invalidKeybindingJSON.write(to: configURL, atomically: true, encoding: .utf8)
+        let store = ConfigFileStore(configURL: configURL)
+
+        XCTAssertThrowsError(try store.load()) { error in
+            XCTAssertEqual(error as? ConfigError, .invalidKeybinding("bad-keys"))
+        }
+    }
+
     func testSaveWritesStablePrettyPrintedJSON() throws {
         let configURL = try makeTemporaryDirectory().appendingPathComponent("config.json")
         let store = ConfigFileStore(configURL: configURL)
@@ -85,10 +95,33 @@ private extension MackeysConfig {
             ShortcutRule(
                 id: "open-linear",
                 enabled: true,
-                keys: KeyChord("option+l"),
+                keys: KeyChord(key: .character("l"), modifiers: [.option]),
                 scope: .global(exceptApps: ["com.apple.Terminal"]),
                 action: .openApp(bundleId: "com.linear")
             )
         ]
     )
+}
+
+private extension ConfigFileStoreTests {
+    static let invalidKeybindingJSON = """
+    {
+      "version": 1,
+      "shortcuts": [
+        {
+          "id": "bad-keys",
+          "enabled": true,
+          "keys": "cmd+",
+          "scope": {
+            "type": "global",
+            "exceptApps": []
+          },
+          "action": {
+            "type": "openApp",
+            "bundleId": "com.linear"
+          }
+        }
+      ]
+    }
+    """
 }
