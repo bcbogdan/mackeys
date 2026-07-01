@@ -10,6 +10,7 @@ final class MackeysAppStateTests: XCTestCase {
         XCTAssertEqual(state.shortcuts, [])
         XCTAssertNil(state.statusMessage)
         XCTAssertNil(state.configErrorMessage)
+        XCTAssertNil(state.activeBundleID)
     }
 
     func testBeginAddingShortcutShowsPlaceholderStatus() {
@@ -54,6 +55,33 @@ final class MackeysAppStateTests: XCTestCase {
         XCTAssertEqual(state.shortcuts.count, 1)
         XCTAssertEqual(state.shortcuts.first?.id, "open-linear")
         XCTAssertNotNil(state.configErrorMessage)
+    }
+
+    func testActiveApplicationBundleIDCanBeInjected() {
+        let state = MackeysAppState()
+
+        state.activeApplicationDidChange(to: "com.apple.finder")
+
+        XCTAssertEqual(state.activeBundleID, "com.apple.finder")
+    }
+
+    func testActiveApplicationBundleIDCanChangeRapidly() {
+        let state = MackeysAppState()
+
+        state.activeApplicationDidChange(to: "com.apple.finder")
+        state.activeApplicationDidChange(to: "com.apple.Terminal")
+        state.activeApplicationDidChange(to: "com.apple.Safari")
+
+        XCTAssertEqual(state.activeBundleID, "com.apple.Safari")
+    }
+
+    func testNilActiveApplicationBundleIDDoesNotCrashConsumers() {
+        let state = MackeysAppState()
+        state.activeApplicationDidChange(to: "com.apple.finder")
+
+        state.activeApplicationDidChange(to: nil)
+
+        XCTAssertNil(state.activeBundleID)
     }
 }
 

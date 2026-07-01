@@ -28,6 +28,8 @@ struct MackeysMenuView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
 
+            activeApplication
+
             footer
         }
         .padding(16)
@@ -55,6 +57,20 @@ struct MackeysMenuView: View {
             .buttonStyle(.borderedProminent)
             .help("Add shortcut")
         }
+    }
+
+    private var activeApplication: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text("Active App")
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(.secondary)
+
+            Text(appState.activeBundleID ?? "Unknown bundle ID")
+                .font(.caption.monospaced())
+                .lineLimit(1)
+                .truncationMode(.middle)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var footer: some View {

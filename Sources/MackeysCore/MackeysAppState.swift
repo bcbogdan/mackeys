@@ -7,6 +7,7 @@ public final class MackeysAppState: ObservableObject {
     @Published public private(set) var statusMessage: String?
     @Published public private(set) var configErrorMessage: String?
     @Published public private(set) var configPath: String?
+    @Published public private(set) var activeBundleID: String?
 
     private let configStore: ConfigFileStore?
     private var lastValidConfig: MackeysConfig
@@ -23,6 +24,7 @@ public final class MackeysAppState: ObservableObject {
     private init(configStore: ConfigFileStore?, initialShortcuts: [ShortcutSummary]) {
         self.configStore = configStore
         self.configPath = configStore?.configURL.path
+        self.activeBundleID = nil
         self.lastValidConfig = .defaultConfig
         self.shortcuts = initialShortcuts
     }
@@ -64,6 +66,10 @@ public final class MackeysAppState: ObservableObject {
         apply(config)
         configErrorMessage = nil
         statusMessage = "Config saved."
+    }
+
+    public func activeApplicationDidChange(to bundleID: String?) {
+        activeBundleID = bundleID
     }
 
     private func apply(_ config: MackeysConfig) {
