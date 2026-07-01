@@ -22,13 +22,32 @@ final class ActionRunnerTests: XCTestCase {
         }
     }
 
-    func testWindowActionsAreNotImplementedYet() {
+    func testRoutesWindowActionToWindowManager() throws {
+        let windowManager = FakeWindowManager()
+        let runner = ActionRunner(appOpener: FakeActionAppOpener(), windowManager: windowManager)
+
+        try runner.run(.window(.maximize))
+
+        XCTAssertEqual(windowManager.performedActions, [.maximize])
+    }
+
+    func testWindowActionFailurePropagates() {
+        let windowManager = FakeWindowManager()
+        windowManager.failure = WindowActionError.accessibilityPermissionMissing
+        let runner = ActionRunner(appOpener: FakeActionAppOpener(), windowManager: windowManager)
+
+        XCTAssertThrowsError(try runner.run(.window(.maximize))) { error in
+            XCTAssertEqual(error as? WindowActionError, .accessibilityPermissionMissing)
+        }
+    }
+
+    func testWindowActionsFailWhenWindowManagerIsMissing() {
         let runner = ActionRunner(appOpener: FakeActionAppOpener())
 
         XCTAssertThrowsError(try runner.run(.window(.maximize))) { error in
             XCTAssertEqual(
                 error as? ActionRunnerError,
-                .unsupportedAction("Window action \"maximize\" is not implemented yet.")
+                .unsupportedAction("Window actions are not available.")
             )
         }
     }
@@ -59,5 +78,19 @@ private final class FakeActionAppOpener: AppOpening {
         }
 
         openedBundleIDs.append(bundleID)
+    }
+}
+
+@MainActor
+private final class FakeWindowManager: WindowManaging {
+    var performedActions: [WindowAction] = []
+    var failure: Error?
+
+    func perform(_ action: WindowAction) throws {
+        if let failure {
+            throw failure
+        }
+
+        performedActions.append(action)
     }
 }

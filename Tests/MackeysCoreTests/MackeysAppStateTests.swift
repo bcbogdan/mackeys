@@ -12,6 +12,7 @@ final class MackeysAppStateTests: XCTestCase {
         XCTAssertNil(state.configErrorMessage)
         XCTAssertNil(state.activeBundleID)
         XCTAssertNil(state.actionErrorMessage)
+        XCTAssertFalse(state.isAccessibilityPermissionGranted)
     }
 
     func testBeginAddingShortcutShowsPlaceholderStatus() {
@@ -157,6 +158,26 @@ final class MackeysAppStateTests: XCTestCase {
         XCTAssertEqual(state.actionErrorMessage, "App with bundle ID \"com.linear\" was not found.")
     }
 
+    func testRefreshPermissionStateReadsPermissionService() {
+        let permissionService = AppStateFakePermissionService(isAccessibilityGranted: false)
+        let state = MackeysAppState(configStore: nil, permissionService: permissionService)
+        XCTAssertFalse(state.isAccessibilityPermissionGranted)
+
+        permissionService.isAccessibilityGranted = true
+        state.refreshPermissionState()
+
+        XCTAssertTrue(state.isAccessibilityPermissionGranted)
+    }
+
+    func testRequestAccessibilityPermissionDelegatesToService() {
+        let permissionService = AppStateFakePermissionService(isAccessibilityGranted: false)
+        let state = MackeysAppState(configStore: nil, permissionService: permissionService)
+
+        state.requestAccessibilityPermission()
+
+        XCTAssertTrue(permissionService.didRequestPermission)
+    }
+
     func testWatcherReloadsValidExternalConfigChange() throws {
         let configURL = try makeTemporaryConfigURL()
         let store = ConfigFileStore(configURL: configURL)
@@ -238,6 +259,20 @@ private final class FakeAppOpener: AppOpening {
         }
 
         openedBundleIDs.append(bundleID)
+    }
+}
+
+@MainActor
+private final class AppStateFakePermissionService: PermissionChecking {
+    var isAccessibilityGranted: Bool
+    var didRequestPermission = false
+
+    init(isAccessibilityGranted: Bool) {
+        self.isAccessibilityGranted = isAccessibilityGranted
+    }
+
+    func requestAccessibilityPermission() {
+        didRequestPermission = true
     }
 }
 

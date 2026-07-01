@@ -10,10 +10,12 @@ public final class MackeysAppState: ObservableObject {
     @Published public private(set) var activeBundleID: String?
     @Published public private(set) var hotkeyRegistrationFailures: [HotkeyRegistrationFailure]
     @Published public private(set) var actionErrorMessage: String?
+    @Published public private(set) var isAccessibilityPermissionGranted: Bool
 
     private let configStore: ConfigFileStore?
     private let hotkeyRegistry: HotkeyRegistry?
     private let actionRunner: ActionRunner?
+    private let permissionService: PermissionChecking?
     private let configFileWatcher: ConfigFileWatcher?
     private var lastValidConfig: MackeysConfig
     private var cancellables: Set<AnyCancellable> = []
@@ -23,6 +25,7 @@ public final class MackeysAppState: ObservableObject {
             configStore: nil,
             hotkeyRegistry: nil,
             actionRunner: nil,
+            permissionService: nil,
             configFileWatcher: nil,
             initialShortcuts: shortcuts
         )
@@ -32,12 +35,14 @@ public final class MackeysAppState: ObservableObject {
         configStore: ConfigFileStore?,
         hotkeyRegistry: HotkeyRegistry? = nil,
         actionRunner: ActionRunner? = nil,
+        permissionService: PermissionChecking? = nil,
         configFileWatcher: ConfigFileWatcher? = nil
     ) {
         self.init(
             configStore: configStore,
             hotkeyRegistry: hotkeyRegistry,
             actionRunner: actionRunner,
+            permissionService: permissionService,
             configFileWatcher: configFileWatcher,
             initialShortcuts: []
         )
@@ -49,17 +54,20 @@ public final class MackeysAppState: ObservableObject {
         configStore: ConfigFileStore?,
         hotkeyRegistry: HotkeyRegistry?,
         actionRunner: ActionRunner?,
+        permissionService: PermissionChecking?,
         configFileWatcher: ConfigFileWatcher?,
         initialShortcuts: [ShortcutSummary]
     ) {
         self.configStore = configStore
         self.hotkeyRegistry = hotkeyRegistry
         self.actionRunner = actionRunner
+        self.permissionService = permissionService
         self.configFileWatcher = configFileWatcher
         self.configPath = configStore?.configURL.path
         self.activeBundleID = nil
         self.hotkeyRegistrationFailures = []
         self.actionErrorMessage = nil
+        self.isAccessibilityPermissionGranted = permissionService?.isAccessibilityGranted ?? false
         self.lastValidConfig = .defaultConfig
         self.shortcuts = initialShortcuts
 
@@ -115,7 +123,17 @@ public final class MackeysAppState: ObservableObject {
 
     public func activeApplicationDidChange(to bundleID: String?) {
         activeBundleID = bundleID
+        refreshPermissionState()
         refreshHotkeyRegistrations()
+    }
+
+    public func refreshPermissionState() {
+        isAccessibilityPermissionGranted = permissionService?.isAccessibilityGranted ?? false
+    }
+
+    public func requestAccessibilityPermission() {
+        permissionService?.requestAccessibilityPermission()
+        refreshPermissionState()
     }
 
     private func apply(_ config: MackeysConfig) {
@@ -142,9 +160,11 @@ public final class MackeysAppState: ObservableObject {
 
         do {
             try actionRunner?.run(rule.action)
+            refreshPermissionState()
             actionErrorMessage = nil
             statusMessage = "Shortcut \"\(rule.id)\" executed."
         } catch {
+            refreshPermissionState()
             actionErrorMessage = error.localizedDescription
             statusMessage = "Shortcut \"\(rule.id)\" failed."
         }

@@ -20,10 +20,15 @@ struct MackeysApp: App {
 
     private static func makeAppState() -> MackeysAppState {
         let configStore = try? ConfigFileStore()
+        let permissionService = PermissionService()
         return MackeysAppState(
             configStore: configStore,
             hotkeyRegistry: HotkeyRegistry(backend: CarbonHotkeyBackend()),
-            actionRunner: ActionRunner(appOpener: OpenAppActionRunner()),
+            actionRunner: ActionRunner(
+                appOpener: OpenAppActionRunner(),
+                windowManager: WindowActionRunner(permissionService: permissionService)
+            ),
+            permissionService: permissionService,
             configFileWatcher: configStore.map { ConfigFileWatcher(configURL: $0.configURL) }
         )
     }

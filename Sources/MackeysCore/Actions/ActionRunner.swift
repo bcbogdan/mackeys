@@ -9,9 +9,11 @@ public protocol AppOpening: AnyObject {
 @MainActor
 public struct ActionRunner {
     private let appOpener: AppOpening
+    private let windowManager: WindowManaging?
 
-    public init(appOpener: AppOpening) {
+    public init(appOpener: AppOpening, windowManager: WindowManaging? = nil) {
         self.appOpener = appOpener
+        self.windowManager = windowManager
     }
 
     public func run(_ action: ShortcutAction) throws {
@@ -19,7 +21,11 @@ public struct ActionRunner {
         case .openApp(let bundleID):
             try appOpener.openApplication(bundleID: bundleID)
         case .window(let action):
-            throw ActionRunnerError.unsupportedAction("Window action \"\(action.rawValue)\" is not implemented yet.")
+            guard let windowManager else {
+                throw ActionRunnerError.unsupportedAction("Window actions are not available.")
+            }
+
+            try windowManager.perform(action)
         case .system(let action):
             throw ActionRunnerError.unsupportedAction("System action \"\(action.rawValue)\" is not implemented yet.")
         }

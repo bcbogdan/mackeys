@@ -50,6 +50,8 @@ struct MackeysMenuView: View {
 
             activeApplication
 
+            permissionStatus
+
             footer
         }
         .padding(16)
@@ -89,6 +91,28 @@ struct MackeysMenuView: View {
                 .font(.caption.monospaced())
                 .lineLimit(1)
                 .truncationMode(.middle)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var permissionStatus: some View {
+        HStack(spacing: 8) {
+            Circle()
+                .fill(appState.isAccessibilityPermissionGranted ? Color.green : Color.orange)
+                .frame(width: 8, height: 8)
+
+            Text(appState.isAccessibilityPermissionGranted ? "Accessibility granted" : "Accessibility needed for window actions")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
+            Spacer()
+
+            if !appState.isAccessibilityPermissionGranted {
+                Button("Grant") {
+                    appState.requestAccessibilityPermission()
+                }
+                .font(.caption)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
