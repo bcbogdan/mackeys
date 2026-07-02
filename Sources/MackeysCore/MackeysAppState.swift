@@ -86,6 +86,10 @@ public final class MackeysAppState: ObservableObject {
         !shortcuts.isEmpty
     }
 
+    public var shortcutRules: [ShortcutRule] {
+        lastValidConfig.shortcuts
+    }
+
     public func beginAddingShortcut() {
         statusMessage = "Shortcut editing will be added in a later phase."
     }
@@ -119,6 +123,39 @@ public final class MackeysAppState: ObservableObject {
         apply(config)
         configErrorMessage = nil
         statusMessage = "Config saved."
+    }
+
+    public func saveShortcut(_ shortcut: ShortcutRule, replacingID: String? = nil) throws {
+        var config = lastValidConfig
+
+        if let replacingID, let index = config.shortcuts.firstIndex(where: { $0.id == replacingID }) {
+            config.shortcuts[index] = shortcut
+        } else {
+            config.shortcuts.append(shortcut)
+        }
+
+        try saveConfig(config)
+    }
+
+    public func deleteShortcut(id: String) throws {
+        var config = lastValidConfig
+        config.shortcuts.removeAll { $0.id == id }
+        try saveConfig(config)
+    }
+
+    public func setShortcutEnabled(id: String, isEnabled: Bool) throws {
+        var config = lastValidConfig
+        guard let index = config.shortcuts.firstIndex(where: { $0.id == id }) else {
+            return
+        }
+
+        config.shortcuts[index].enabled = isEnabled
+        try saveConfig(config)
+    }
+
+    public func presentEditorError(_ error: Error) {
+        actionErrorMessage = error.localizedDescription
+        statusMessage = "Shortcut edit failed."
     }
 
     public func activeApplicationDidChange(to bundleID: String?) {

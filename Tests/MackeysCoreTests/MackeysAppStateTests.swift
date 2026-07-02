@@ -233,6 +233,77 @@ final class MackeysAppStateTests: XCTestCase {
         XCTAssertEqual(state.shortcuts.map(\.id), ["open-linear"])
         XCTAssertEqual(state.statusMessage, "Config loaded.")
     }
+
+    func testSaveShortcutAppendsNewShortcut() throws {
+        let configURL = try makeTemporaryConfigURL()
+        let store = ConfigFileStore(configURL: configURL)
+        let state = MackeysAppState(configStore: store)
+
+        try state.saveShortcut(MackeysConfig.sample.shortcuts[0])
+
+        XCTAssertEqual(state.shortcutRules.map(\.id), ["open-linear"])
+        XCTAssertEqual(try store.load().shortcuts.map(\.id), ["open-linear"])
+    }
+
+    func testSaveShortcutReplacesInPlaceAndPreservesOrder() throws {
+        let configURL = try makeTemporaryConfigURL()
+        let store = ConfigFileStore(configURL: configURL)
+        try store.save(.twoShortcuts)
+        let state = MackeysAppState(configStore: store)
+        let replacement = ShortcutRule(
+            id: "renamed-first",
+            enabled: false,
+            keys: try KeyChord("cmd+r"),
+            scope: .global(exceptApps: []),
+            action: .openApp(bundleId: "com.apple.Safari")
+        )
+
+        try state.saveShortcut(replacement, replacingID: "open-linear")
+
+        XCTAssertEqual(state.shortcutRules.map(\.id), ["renamed-first", "second"])
+        XCTAssertEqual(try store.load().shortcuts.map(\.id), ["renamed-first", "second"])
+    }
+
+    func testDeleteShortcutPersists() throws {
+        let configURL = try makeTemporaryConfigURL()
+        let store = ConfigFileStore(configURL: configURL)
+        try store.save(.twoShortcuts)
+        let state = MackeysAppState(configStore: store)
+
+        try state.deleteShortcut(id: "open-linear")
+
+        XCTAssertEqual(state.shortcutRules.map(\.id), ["second"])
+        XCTAssertEqual(try store.load().shortcuts.map(\.id), ["second"])
+    }
+
+    func testSetShortcutEnabledPersists() throws {
+        let configURL = try makeTemporaryConfigURL()
+        let store = ConfigFileStore(configURL: configURL)
+        try store.save(.sample)
+        let state = MackeysAppState(configStore: store)
+
+        try state.setShortcutEnabled(id: "open-linear", isEnabled: false)
+
+        XCTAssertFalse(state.shortcutRules[0].enabled)
+        XCTAssertFalse(try store.load().shortcuts[0].enabled)
+    }
+
+    func testSaveShortcutValidationPreventsDuplicateIDs() throws {
+        let configURL = try makeTemporaryConfigURL()
+        let store = ConfigFileStore(configURL: configURL)
+        try store.save(.twoShortcuts)
+        let state = MackeysAppState(configStore: store)
+        let duplicate = ShortcutRule(
+            id: "second",
+            enabled: true,
+            keys: try KeyChord("cmd+r"),
+            scope: .global(exceptApps: []),
+            action: .openApp(bundleId: "com.apple.Safari")
+        )
+
+        XCTAssertThrowsError(try state.saveShortcut(duplicate, replacingID: "open-linear"))
+        XCTAssertEqual(state.shortcutRules.map(\.id), ["open-linear", "second"])
+    }
 }
 
 @MainActor
@@ -306,6 +377,20 @@ private extension MackeysConfig {
                 keys: KeyChord(key: .character("l"), modifiers: [.option]),
                 scope: .app(apps: ["com.apple.Terminal"]),
                 action: .openApp(bundleId: "com.linear")
+            )
+        ]
+    )
+
+    static let twoShortcuts = MackeysConfig(
+        version: 1,
+        shortcuts: [
+            sample.shortcuts[0],
+            ShortcutRule(
+                id: "second",
+                enabled: true,
+                keys: KeyChord(key: .character("r"), modifiers: [.cmd]),
+                scope: .global(exceptApps: []),
+                action: .openApp(bundleId: "com.apple.Safari")
             )
         ]
     )

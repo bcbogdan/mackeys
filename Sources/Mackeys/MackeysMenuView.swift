@@ -3,14 +3,35 @@ import SwiftUI
 
 struct MackeysMenuView: View {
     @EnvironmentObject private var appState: MackeysAppState
+    @State private var editor: ShortcutEditorState?
+    @State private var searchText = ""
+    @State private var selectedCategory: ShortcutCategory = .all
+    @State private var installedApps: [InstalledApp] = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             header
 
-            Divider()
+            if let editor {
+                ShortcutEditorView(
+                    draft: editor.draft,
+                    title: editor.title,
+                    installedApps: appsForEditor(editor),
+                    isNew: editor.replacingID == nil,
+                    onCancel: { self.editor = nil },
+                    onSave: { rule in save(rule, replacingID: editor.replacingID) }
+                )
+            }
 
-            ShortcutListView(shortcuts: appState.shortcuts)
+            controls
+
+            ShortcutListView(
+                shortcuts: filteredShortcuts,
+                installedApps: installedApps,
+                onEdit: { edit($0) },
+                onDelete: delete,
+                onToggleEnabled: toggleEnabled
+            )
                 .frame(maxWidth: .infinity, minHeight: 180)
 
             if let configErrorMessage = appState.configErrorMessage {
@@ -55,29 +76,67 @@ struct MackeysMenuView: View {
             footer
         }
         .padding(16)
-        .frame(width: 360)
+        .frame(width: 760)
+        .background(Theme.background)
+        .onAppear {
+            installedApps = AppCatalogService().installedApplications()
+        }
     }
 
     private var header: some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Mackeys")
-                    .font(.headline)
+                    .font(.system(size: 22, weight: .bold))
+                    .foregroundStyle(Theme.text)
 
-                Text("Keyboard shortcuts for macOS actions")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                Text("Every shortcut on this machine, in one place.")
+                    .font(.system(size: 13.5))
+                    .foregroundStyle(Theme.dimText)
             }
 
             Spacer()
 
             Button {
-                appState.beginAddingShortcut()
+                editor = ShortcutEditorState(title: "Add Shortcut", replacingID: nil, draft: .new())
             } label: {
-                Image(systemName: "plus")
+                Label("New shortcut", systemImage: "plus")
             }
             .buttonStyle(.borderedProminent)
             .help("Add shortcut")
+        }
+    }
+
+    private var controls: some View {
+        HStack(spacing: 10) {
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass")
+                    .foregroundStyle(Theme.faintText)
+                TextField("Search shortcuts...", text: $searchText)
+                    .textFieldStyle(.plain)
+                    .foregroundStyle(Theme.text)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .background(Theme.panel, in: RoundedRectangle(cornerRadius: 8))
+            .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.border))
+
+            HStack(spacing: 4) {
+                ForEach(ShortcutCategory.allCases, id: \.self) { category in
+                    Button("\(category.label) (\(count(for: category)))") {
+                        selectedCategory = category
+                    }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundStyle(selectedCategory == category ? Theme.text : Theme.dimText)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7)
+                    .background(selectedCategory == category ? Theme.panel2 : Color.clear, in: RoundedRectangle(cornerRadius: 6))
+                }
+            }
+            .padding(4)
+            .background(Theme.panel, in: RoundedRectangle(cornerRadius: 8))
+            .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.border))
         }
     }
 
@@ -146,4 +205,77 @@ struct MackeysMenuView: View {
 
         NSWorkspace.shared.activateFileViewerSelecting([URL(filePath: configPath)])
     }
+
+    private func edit(_ rule: ShortcutRule) {
+        editor = ShortcutEditorState(title: "Edit Shortcut", replacingID: rule.id, draft: ShortcutDraft(rule: rule))
+    }
+
+    private func delete(_ shortcut: ShortcutRule) {
+        do {
+            try appState.deleteShortcut(id: shortcut.id)
+            if editor?.replacingID == shortcut.id {
+                editor = nil
+            }
+        } catch {
+            appState.presentEditorError(error)
+        }
+    }
+
+    private func toggleEnabled(_ shortcut: ShortcutRule, isEnabled: Bool) {
+        do {
+            try appState.setShortcutEnabled(id: shortcut.id, isEnabled: isEnabled)
+        } catch {
+            appState.presentEditorError(error)
+        }
+    }
+
+    private func save(_ rule: ShortcutRule, replacingID: String?) {
+        do {
+            try appState.saveShortcut(rule, replacingID: replacingID)
+            editor = nil
+        } catch {
+            appState.presentEditorError(error)
+        }
+    }
+
+    private var filteredShortcuts: [ShortcutRule] {
+        appState.shortcutRules.filter { rule in
+            let categoryMatches = selectedCategory == .all || ShortcutDisplay.category(for: rule) == selectedCategory
+            guard categoryMatches else { return false }
+
+            let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            guard !query.isEmpty else { return true }
+
+            return ShortcutDisplay.title(for: rule, installedApps: installedApps).lowercased().contains(query)
+                || rule.keys.rawValue.lowercased().contains(query)
+                || KeyDisplay.string(for: rule.keys).lowercased().contains(query)
+                || rule.id.lowercased().contains(query)
+        }
+    }
+
+    private func count(for category: ShortcutCategory) -> Int {
+        guard category != .all else {
+            return appState.shortcutRules.count
+        }
+
+        return appState.shortcutRules.filter { ShortcutDisplay.category(for: $0) == category }.count
+    }
+
+    private func appsForEditor(_ editor: ShortcutEditorState) -> [InstalledApp] {
+        guard let bundleID = editor.draft.selectedBundleID else {
+            return installedApps
+        }
+
+        if installedApps.contains(where: { $0.bundleID == bundleID }) {
+            return installedApps
+        }
+
+        return [InstalledApp(name: bundleID, bundleID: bundleID)] + installedApps
+    }
+}
+
+private struct ShortcutEditorState: Equatable {
+    var title: String
+    var replacingID: String?
+    var draft: ShortcutDraft
 }

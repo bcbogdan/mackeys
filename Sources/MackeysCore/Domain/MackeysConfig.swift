@@ -162,7 +162,7 @@ extension ShortcutAction: Codable {
     }
 }
 
-public enum WindowAction: String, Codable, Equatable, Sendable {
+public enum WindowAction: String, Codable, Equatable, CaseIterable, Sendable {
     case maximize
     case minimize
     case leftHalf
@@ -172,6 +172,6 @@ public enum WindowAction: String, Codable, Equatable, Sendable {
     case center
 }
 
-public enum SystemAction: String, Codable, Equatable, Sendable {
+public enum SystemAction: String, Codable, Equatable, CaseIterable, Sendable {
     case screenshot
 }

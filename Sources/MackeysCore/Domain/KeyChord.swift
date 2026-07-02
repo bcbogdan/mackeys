@@ -36,7 +36,7 @@ public enum KeyModifier: String, CaseIterable, Hashable, Sendable {
     case ctrl
     case shift
 
-    static let canonicalOrder: [KeyModifier] = [.cmd, .option, .ctrl, .shift]
+    public static let canonicalOrder: [KeyModifier] = [.cmd, .option, .ctrl, .shift]
 }
 
 public enum Key: Hashable, Sendable {
